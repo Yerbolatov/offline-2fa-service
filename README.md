@@ -1,4 +1,4 @@
-﻿# offline-2fa-service
+# offline-2fa-service
 
 Self-deployed web service of local two-factor authentication for isolated (air-gapped) corporate networks.
 Student's diploma project from group SE-2401. Yerbolatov Ali.
@@ -81,9 +81,8 @@ At this stage, an analysis of the subject area and project documentation have be
 - verification and evaluation plan
 - project management plan and risks
 
-The implementation of the server part and automated tests are on the following
-stages of development. Instructions for installation, start-up and testing will be
-added to this README simultaneously with the appearance of the application being launched.
+The FastAPI scaffold now starts locally and provides a health endpoint with an
+automated smoke test.
 
 ## Selected technologies
 
@@ -128,14 +127,31 @@ tests/        automated tests
 
 ## Installation, launch and testing
 
-The running version of the app has not been published yet. After adding
-source code in the repository here will be provided:
+Use Python 3.14 and run the commands from the repository root. For local setup
+in PowerShell:
 
-1. requirements for the environment;
-2. installing dependencies from local or preloaded packages;
-3. Configuration setting according to the example file;
-4. launch of the service;
-5. launch of unit and integration tests.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe -m uvicorn offline_2fa.main:app --app-dir src
+```
+
+Open <http://127.0.0.1:8000/health> to check that the service responds with
+`{"status":"ok"}`. This endpoint checks that the application is running.
+The app reads `OFFLINE_2FA_DATABASE_PATH` from `.env` in the repository root
+or from the process environment, which takes precedence. Startup creates the database and applies the initial SQLite migration. Restarting keeps existing data.
+
+Run the automated smoke, configuration, and database tests from a second PowerShell:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+On macOS or Linux, use `.venv/bin/python`, `cp .env.example .env`, and
+`PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v`.
 
 ## Team
 
