@@ -134,11 +134,17 @@ in PowerShell:
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
+$env:OFFLINE_2FA_TOTP_KEY = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32) + '=')"
 .\.venv\Scripts\python.exe -m uvicorn offline_2fa.main:app --app-dir src
 ```
 
 Open <http://127.0.0.1:8000/health> to check that the service responds with
 `{"status":"ok"}`. This endpoint checks that the application is running.
+For a persistent installation, save the generated key as
+`OFFLINE_2FA_TOTP_KEY` in the local `.env` or supply the same value through an
+external secret store after each restart. Existing enrollments require the
+same key. The key is generated outside SQLite.
+
 The app reads `OFFLINE_2FA_DATABASE_PATH` from `.env` in the repository root
 or from the process environment, which takes precedence. Startup creates the database and applies the initial SQLite migration. Restarting keeps existing data.
 
@@ -152,6 +158,36 @@ $env:PYTHONPATH = "src"
 
 On macOS or Linux, use `.venv/bin/python`, `cp .env.example .env`, and
 `PYTHONPATH=src .venv/bin/python -m unittest discover -s tests -v`.
+
+## Local password login
+
+Provision a test user from the repository root using the same database path
+configured in `.env`. The command prompts for the password twice.
+
+```powershell
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python.exe -m offline_2fa.create_user alice --database data/offline-2fa.sqlite3
+```
+
+1. Send `POST /auth/login` with JSON fields `username` and `password`. A valid
+   password returns a `challenge_token` that expires after five minutes.
+2. For first-time enrollment, send the challenge token to
+   `POST /auth/totp/enroll`. Display the returned `qr_png_base64` locally for
+   scanning, or import the `otpauth_uri` into an offline authenticator. Both
+   values contain the enrollment secret.
+3. Send `challenge_token` and the six-digit `code` to
+   `POST /auth/totp/verify`. A successful response returns `204`, confirms a
+   pending enrollment, and sets an HTTPS-only session cookie.
+4. For subsequent logins, repeat steps 1 and 3 with an unused code.
+
+TOTP uses six digits and 30-second steps. `OFFLINE_2FA_TOTP_DRIFT_STEPS`
+defaults to `1` (one step on either side) and accepts `0`, `1`, or `2`.
+
+- `GET /auth/session` returns the authenticated user's ID, name, and role.
+- `POST /auth/logout` revokes the session and clears the cookie.
+- Invalid credentials and invalid sessions return `401`. Invalid login input
+  returns `422`. Request bodies over 8 KiB return `413` on write routes.
+- Usernames are limited to 128 characters and passwords to 256 characters.
 
 ## Team
 
