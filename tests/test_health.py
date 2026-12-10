@@ -10,6 +10,10 @@ from offline_2fa.main import app
 
 class HealthTest(unittest.TestCase):
     def setUp(self) -> None:
+        self.enterContext(patch.dict("os.environ", {
+            "OFFLINE_2FA_TOTP_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            "OFFLINE_2FA_TOTP_DRIFT_STEPS": "1",
+        }))
         temporary_directory = TemporaryDirectory()
         self.addCleanup(temporary_directory.cleanup)
         self.database_path = Path(temporary_directory.name) / "test.sqlite3"
